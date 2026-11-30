@@ -46,12 +46,15 @@ stages:
       - data/interim/split_normalized/test.csv
       - data/interim/split_normalized/train.csv
       - src/featurization.py
+
     outs:
       - data/processed/TF_IDF
       - data/processed/Tokenized
       - data/processed/Word2Vec
       - models/vectorizer.pkl
       - models/word2vec.model
+      - models/label_encoders
+      - models/tokenizer
 
   train_logistic_tfidf:
     cmd: python src/train/logistic_tfidf.py

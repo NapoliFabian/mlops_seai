@@ -1,3 +1,5 @@
 *.pkl
 *.model
 *.json
+/label_encoders
+/tokenizer

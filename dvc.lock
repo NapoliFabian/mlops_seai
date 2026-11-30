@@ -52,15 +52,14 @@ stages:
       size: 33096577
       nfiles: 2
   featurization:
-    cmd: python src/featurization.py       --norm-train 
-      data/interim/split_normalized/train.csv       --norm-test 
-      data/interim/split_normalized/test.csv       --raw-train 
-      data/interim/split/train.csv       --raw-test data/interim/split/test.csv 
-      --tfidf-dir data/processed/TF_IDF       --tokenized-dir 
-      data/processed/Tokenized       --word2vec-dir data/processed/Word2Vec 
-      --word2vec-model models/word2vec.model       --max-features 5000 
-      --word2vec-vector-size 100       --word2vec-window 5 --word2vec-min-count 
-      2
+    cmd: python src/featurization.py --norm-train 
+      data/interim/split_normalized/train.csv --norm-test 
+      data/interim/split_normalized/test.csv --raw-train 
+      data/interim/split/train.csv --raw-test data/interim/split/test.csv 
+      --tfidf-dir data/processed/TF_IDF --tokenized-dir data/processed/Tokenized
+      --word2vec-dir data/processed/Word2Vec --word2vec-model 
+      models/word2vec.model --max-features 5000 --word2vec-vector-size 100 
+      --word2vec-window 5 --word2vec-min-count 2
     deps:
     - path: data/interim/split/test.csv
       hash: md5
@@ -99,13 +98,23 @@ stages:
       md5: 17ebc4b9be15d21f303180ba17e11521.dir
       size: 4564714
       nfiles: 11
+    - path: models/label_encoders
+      hash: md5
+      md5: 872fc688cb4bb3ac71ba9f381eb29c8b.dir
+      size: 6191
+      nfiles: 4
+    - path: models/tokenizer
+      hash: md5
+      md5: 67bd13c4309b24a63376e271342e99cb.dir
+      size: 395231
+      nfiles: 1
     - path: models/vectorizer.pkl
       hash: md5
-      md5: ab8259ff7395cbd3e9de1da176563551
+      md5: ef964102828d100b6f3b06c8855ee132
       size: 184917
     - path: models/word2vec.model
       hash: md5
-      md5: c78fa15a9e153ee217901c17393f58e7
+      md5: da08efbb6a6d1637fa1553db75efe01c
       size: 44102491
   train_logistic_tfidf:
     cmd: python src/train/logistic_tfidf.py
