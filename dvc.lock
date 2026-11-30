@@ -1,0 +1,323 @@
+schema: '2.0'
+stages:
+  normalize_text:
+    cmd: python src/normalization.py --input 
+      data/raw/MN-DS-news-classification.csv --output 
+      data/interim/MN-DS-news-classification-normalized.csv
+    deps:
+    - path: data/raw/MN-DS-news-classification.csv
+      hash: md5
+      md5: cffbf48aeb7de4af2d4c615a0cdb4667
+      size: 47598602
+      isexec: true
+    - path: src/normalization.py
+      hash: md5
+      md5: d9797d3cdae69d79c26828b02a0718d5
+      size: 2977
+      isexec: true
+    outs:
+    - path: data/interim/MN-DS-news-classification-normalized.csv
+      hash: md5
+      md5: 4803df3d76a14ac2f27a8a43c01d19f1
+      size: 33096456
+  split:
+    cmd: python src/split.py --raw-input data/raw/MN-DS-news-classification.csv 
+      --normalized-input data/interim/MN-DS-news-classification-normalized.csv 
+      --raw-output-dir data/interim/split --normalized-output-dir 
+      data/interim/split_normalized
+    deps:
+    - path: data/interim/MN-DS-news-classification-normalized.csv
+      hash: md5
+      md5: 4803df3d76a14ac2f27a8a43c01d19f1
+      size: 33096456
+    - path: data/raw/MN-DS-news-classification.csv
+      hash: md5
+      md5: cffbf48aeb7de4af2d4c615a0cdb4667
+      size: 47598602
+      isexec: true
+    - path: src/split.py
+      hash: md5
+      md5: 3a69f13dcceeab33580bc11100042289
+      size: 4615
+      isexec: true
+    outs:
+    - path: data/interim/split
+      hash: md5
+      md5: 0954312fc33429151a5d7a832cae53c8.dir
+      size: 47598723
+      nfiles: 2
+    - path: data/interim/split_normalized
+      hash: md5
+      md5: f24eaeb81bc77caca204f4daf89aeb0b.dir
+      size: 33096577
+      nfiles: 2
+  featurization:
+    cmd: python src/featurization.py       --norm-train 
+      data/interim/split_normalized/train.csv       --norm-test 
+      data/interim/split_normalized/test.csv       --raw-train 
+      data/interim/split/train.csv       --raw-test data/interim/split/test.csv 
+      --tfidf-dir data/processed/TF_IDF       --tokenized-dir 
+      data/processed/Tokenized       --word2vec-dir data/processed/Word2Vec 
+      --word2vec-model models/word2vec.model       --max-features 5000 
+      --word2vec-vector-size 100       --word2vec-window 5 --word2vec-min-count 
+      2
+    deps:
+    - path: data/interim/split/test.csv
+      hash: md5
+      md5: 03d58b35baa584f092f1cb42e3673076
+      size: 14331320
+    - path: data/interim/split/train.csv
+      hash: md5
+      md5: 078b170a5bfb502fa2ae2a8072c49507
+      size: 33267403
+    - path: data/interim/split_normalized/test.csv
+      hash: md5
+      md5: 3a7ee289e8aae51d521439e6a46688d8
+      size: 9942335
+    - path: data/interim/split_normalized/train.csv
+      hash: md5
+      md5: def4972f1ca2fceb871dd87d866e2378
+      size: 23154242
+    - path: src/featurization.py
+      hash: md5
+      md5: b9b0e9c46cfa3acad4ca53b65253d7cd
+      size: 21739
+      isexec: true
+    outs:
+    - path: data/processed/TF_IDF
+      hash: md5
+      md5: cff4f60ab96ed9d520ca0f1eeae9f431.dir
+      size: 16227805
+      nfiles: 11
+    - path: data/processed/Tokenized
+      hash: md5
+      md5: 5120428e426a120874fe0bd3e1fc363c.dir
+      size: 22555991
+      nfiles: 11
+    - path: data/processed/Word2Vec
+      hash: md5
+      md5: 17ebc4b9be15d21f303180ba17e11521.dir
+      size: 4564714
+      nfiles: 11
+    - path: models/vectorizer.pkl
+      hash: md5
+      md5: ab8259ff7395cbd3e9de1da176563551
+      size: 184917
+    - path: models/word2vec.model
+      hash: md5
+      md5: c78fa15a9e153ee217901c17393f58e7
+      size: 44102491
+  train_logistic_tfidf:
+    cmd: python src/train/logistic_tfidf.py
+    deps:
+    - path: data/processed/TF_IDF/X_train_tfidf.npz
+      hash: md5
+      md5: 7c412b6da5e29890841c770bc471f1bc
+      size: 11225951
+    - path: data/processed/TF_IDF/y_train_category_level_1.npy
+      hash: md5
+      md5: e8ccfaadc43ced63718bde44b2c59701
+      size: 61240
+    - path: data/processed/TF_IDF/y_train_category_level_2.npy
+      hash: md5
+      md5: bebbfafaf5978efe5b6570bfdfcb478a
+      size: 61240
+    - path: src/train/logistic_tfidf.py
+      hash: md5
+      md5: af9585685a9fa15d1d8dfda40d600457
+      size: 3344
+      isexec: true
+    outs:
+    - path: models/logistic_tfidf_category_level_1.pkl
+      hash: md5
+      md5: ea3340979594636bdd122b0bd3ded9b7
+      size: 680968
+    - path: models/logistic_tfidf_category_level_2.pkl
+      hash: md5
+      md5: 2ce1a32d38721ce59dbbc678e63008bf
+      size: 4362446
+  train_logistic_word2vec:
+    cmd: python src/train/logistic_word2vec.py
+    deps:
+    - path: data/processed/Word2Vec/X_train_word2vec.npy
+      hash: md5
+      md5: e92fd4bba383b771c636e38000ee16d7
+      size: 3055728
+    - path: data/processed/Word2Vec/y_train_category_level_1.npy
+      hash: md5
+      md5: e8ccfaadc43ced63718bde44b2c59701
+      size: 61240
+    - path: data/processed/Word2Vec/y_train_category_level_2.npy
+      hash: md5
+      md5: bebbfafaf5978efe5b6570bfdfcb478a
+      size: 61240
+    - path: src/train/logistic_word2vec.py
+      hash: md5
+      md5: bbdf5a9658fa43c85fffc4a0d0eea698
+      size: 4614
+      isexec: true
+    outs:
+    - path: models/logistic_word2vec_category_level_1.pkl
+      hash: md5
+      md5: 1689ca71d97547869528840a8753d398
+      size: 7689
+    - path: models/logistic_word2vec_category_level_2.pkl
+      hash: md5
+      md5: 479ad68ce38fe137ddab6fdb5a34ef75
+      size: 45599
+  evaluate_logistic_tfidf:
+    cmd: python src/evaluation/logistic_tfidf.py
+    deps:
+    - path: data/processed/TF_IDF/X_test_tfidf.npz
+      hash: md5
+      md5: 5bc8b4b3153586df0d46f4cc0c0a9eff
+      size: 4754933
+    - path: data/processed/TF_IDF/test_mask_category_level_1.npy
+      hash: md5
+      md5: 194a2367e5d4a19dff4e03a4ee6f6a39
+      size: 3406
+    - path: data/processed/TF_IDF/test_mask_category_level_2.npy
+      hash: md5
+      md5: 194a2367e5d4a19dff4e03a4ee6f6a39
+      size: 3406
+    - path: data/processed/TF_IDF/y_test_category_level_1.npy
+      hash: md5
+      md5: ad67958693401248e5aec527ecb84269
+      size: 26352
+    - path: data/processed/TF_IDF/y_test_category_level_2.npy
+      hash: md5
+      md5: bdcb3a67ea9d7db1251f7c1fbd81c849
+      size: 26352
+    - path: models/label_encoders/category_level_1_encoder.pkl
+      hash: md5
+      md5: cf13c1397b8a0fe38c1edc0558455839
+      size: 582
+      isexec: true
+    - path: models/label_encoders/category_level_2_encoder.pkl
+      hash: md5
+      md5: 760bf6409e1c02bdb9792a3b4fa2647f
+      size: 2193
+      isexec: true
+    - path: models/logistic_tfidf_category_level_1.pkl
+      hash: md5
+      md5: ea3340979594636bdd122b0bd3ded9b7
+      size: 680968
+    - path: models/logistic_tfidf_category_level_2.pkl
+      hash: md5
+      md5: 2ce1a32d38721ce59dbbc678e63008bf
+      size: 4362446
+    - path: src/evaluation/logistic_tfidf.py
+      hash: md5
+      md5: 14d1b380a93939e212a14daf522c906e
+      size: 7719
+    outs:
+    - path: reports/logistic_tfidf/classification_report.json
+      hash: md5
+      md5: 8fd06d6755413e918fbb6e86059c1909
+      size: 25182
+    - path: reports/logistic_tfidf/classification_report_category_level_1.txt
+      hash: md5
+      md5: 8c6752c5495be1ccef093f04aead968d
+      size: 1745
+    - path: reports/logistic_tfidf/classification_report_category_level_2.txt
+      hash: md5
+      md5: 68ef4261e7c325711db74c631cac1540
+      size: 9494
+    - path: reports/logistic_tfidf/confusion_matrix_category_level_1.csv
+      hash: md5
+      md5: 37fc1904ea19fbcb1090c2abc30d4b15
+      size: 627
+    - path: reports/logistic_tfidf/confusion_matrix_category_level_1.png
+      hash: md5
+      md5: 9f20e036f8692ca2e06b9a57f2674880
+      size: 382686
+    - path: reports/logistic_tfidf/confusion_matrix_category_level_2.csv
+      hash: md5
+      md5: f4d3c53030a5af7003f23622b0fd83bd
+      size: 23861
+    - path: reports/logistic_tfidf/confusion_matrix_category_level_2.png
+      hash: md5
+      md5: 389c48bd364df94fdbf3329a9154689a
+      size: 6112819
+    - path: reports/logistic_tfidf/metrics.json
+      hash: md5
+      md5: dbbdedb9d6f9ee58a78d2f610c302c2c
+      size: 786
+  evaluate_logistic_word2vec:
+    cmd: python src/evaluation/logistic_word2vec.py
+    deps:
+    - path: data/processed/Word2Vec/X_test_word2vec.npy
+      hash: md5
+      md5: 5d3dd339ca17da5b7747bfe451624be5
+      size: 1311328
+    - path: data/processed/Word2Vec/test_mask_category_level_1.npy
+      hash: md5
+      md5: 194a2367e5d4a19dff4e03a4ee6f6a39
+      size: 3406
+    - path: data/processed/Word2Vec/test_mask_category_level_2.npy
+      hash: md5
+      md5: 194a2367e5d4a19dff4e03a4ee6f6a39
+      size: 3406
+    - path: data/processed/Word2Vec/y_test_category_level_1.npy
+      hash: md5
+      md5: ad67958693401248e5aec527ecb84269
+      size: 26352
+    - path: data/processed/Word2Vec/y_test_category_level_2.npy
+      hash: md5
+      md5: bdcb3a67ea9d7db1251f7c1fbd81c849
+      size: 26352
+    - path: models/label_encoders/category_level_1_encoder.pkl
+      hash: md5
+      md5: cf13c1397b8a0fe38c1edc0558455839
+      size: 582
+      isexec: true
+    - path: models/label_encoders/category_level_2_encoder.pkl
+      hash: md5
+      md5: 760bf6409e1c02bdb9792a3b4fa2647f
+      size: 2193
+      isexec: true
+    - path: models/logistic_word2vec_category_level_1.pkl
+      hash: md5
+      md5: 1689ca71d97547869528840a8753d398
+      size: 7689
+    - path: models/logistic_word2vec_category_level_2.pkl
+      hash: md5
+      md5: 479ad68ce38fe137ddab6fdb5a34ef75
+      size: 45599
+    - path: src/evaluation/logistic_word2vec.py
+      hash: md5
+      md5: 094a7104bf809b550606ad2acedef0d4
+      size: 7668
+    outs:
+    - path: reports/logistic_word2vec/classification_report.json
+      hash: md5
+      md5: b3a746836fb861a0e415cc6344d75a89
+      size: 25075
+    - path: reports/logistic_word2vec/classification_report_category_level_1.txt
+      hash: md5
+      md5: 776e3e15368a69ff886ee93eb0aa5adc
+      size: 1745
+    - path: reports/logistic_word2vec/classification_report_category_level_2.txt
+      hash: md5
+      md5: bf8dc010103a3d7a0a478d3c9172e49e
+      size: 9494
+    - path: reports/logistic_word2vec/confusion_matrix_category_level_1.csv
+      hash: md5
+      md5: 492c8401e4eeec6f39a23daed6e4ec32
+      size: 641
+    - path: reports/logistic_word2vec/confusion_matrix_category_level_1.png
+      hash: md5
+      md5: 086ee29cf871832bb5cfdf1bd2c1ac24
+      size: 393758
+    - path: reports/logistic_word2vec/confusion_matrix_category_level_2.csv
+      hash: md5
+      md5: b704d34803e8b1f706d90fac4ca63720
+      size: 23847
+    - path: reports/logistic_word2vec/confusion_matrix_category_level_2.png
+      hash: md5
+      md5: 64c19b80807cf3eef315f8af02cd6b50
+      size: 6167222
+    - path: reports/logistic_word2vec/metrics.json
+      hash: md5
+      md5: 6160b84754fef7c027fcea5d14b0d1d7
+      size: 787

@@ -1,1 +1,5 @@
 dvc
+pandas
+scikit-learn
+gensim
+matplotlib

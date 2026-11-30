@@ -1,0 +1,24 @@
+{
+    "category_level_1": {
+        "accuracy": 0.7934716290420989,
+        "precision_macro": 0.8140020214010782,
+        "recall_macro": 0.7856935675566614,
+        "f1_macro": 0.7965957561030658,
+        "precision_weighted": 0.7992740493776154,
+        "recall_weighted": 0.7934716290420989,
+        "f1_weighted": 0.7938856077194995,
+        "n_test": 3278,
+        "n_classes": 17
+    },
+    "category_level_2": {
+        "accuracy": 0.6601586333129957,
+        "precision_macro": 0.6541153916447956,
+        "recall_macro": 0.6601850108064966,
+        "f1_macro": 0.6487563002363094,
+        "precision_weighted": 0.653992041303876,
+        "recall_weighted": 0.6601586333129957,
+        "f1_weighted": 0.6486896970041052,
+        "n_test": 3278,
+        "n_classes": 109
+    }
+}
