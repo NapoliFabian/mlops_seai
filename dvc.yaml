@@ -1,105 +1,103 @@
 stages:
   normalize_text:
-    cmd: python src/normalization.py --input 
-      data/raw/MN-DS-news-classification.csv --output 
-      data/interim/MN-DS-news-classification-normalized.csv
+    cmd: >-
+      python src/normalization.py
+      --input data/raw/MN-DS-news-classification.csv
+      --output data/interim/MN-DS-news-classification-normalized.csv
     deps:
-    - data/raw/MN-DS-news-classification.csv
-    - src/normalization.py
+      - data/raw/MN-DS-news-classification.csv
+      - src/normalization.py
     outs:
-    - data/interim/MN-DS-news-classification-normalized.csv
-
+      - data/interim/MN-DS-news-classification-normalized.csv
 
   split:
-    cmd: python src/split.py --raw-input data/raw/MN-DS-news-classification.csv 
-      --normalized-input data/interim/MN-DS-news-classification-normalized.csv 
-      --raw-output-dir data/interim/split --normalized-output-dir 
-      data/interim/split_normalized
+    cmd: >-
+      python src/split.py
+      --raw-input data/raw/MN-DS-news-classification.csv
+      --normalized-input data/interim/MN-DS-news-classification-normalized.csv
+      --raw-output-dir data/interim/split
+      --normalized-output-dir data/interim/split_normalized
     deps:
-    - data/interim/MN-DS-news-classification-normalized.csv
-    - data/raw/MN-DS-news-classification.csv
-    - src/split.py
+      - data/interim/MN-DS-news-classification-normalized.csv
+      - data/raw/MN-DS-news-classification.csv
+      - src/split.py
     outs:
-    - data/interim/split
-    - data/interim/split_normalized
-
+      - data/interim/split
+      - data/interim/split_normalized
 
   featurization:
-    cmd: python src/featurization.py       --norm-train 
-      data/interim/split_normalized/train.csv       --norm-test 
-      data/interim/split_normalized/test.csv       --raw-train 
-      data/interim/split/train.csv       --raw-test data/interim/split/test.csv 
-      --tfidf-dir data/processed/TF_IDF       --tokenized-dir 
-      data/processed/Tokenized       --word2vec-dir data/processed/Word2Vec 
-      --word2vec-model models/word2vec.model       --max-features 5000 
-      --word2vec-vector-size 100       --word2vec-window 5 --word2vec-min-count 
-      2
+    cmd: >-
+      python src/featurization.py
+      --norm-train data/interim/split_normalized/train.csv
+      --norm-test data/interim/split_normalized/test.csv
+      --raw-train data/interim/split/train.csv
+      --raw-test data/interim/split/test.csv
+      --tfidf-dir data/processed/TF_IDF
+      --tokenized-dir data/processed/Tokenized
+      --word2vec-dir data/processed/Word2Vec
+      --word2vec-model models/word2vec.model
+      --max-features 5000
+      --word2vec-vector-size 100
+      --word2vec-window 5
+      --word2vec-min-count 2
     deps:
-    - data/interim/split/test.csv
-    - data/interim/split/train.csv
-    - data/interim/split_normalized/test.csv
-    - data/interim/split_normalized/train.csv
-    - src/featurization.py
+      - data/interim/split/test.csv
+      - data/interim/split/train.csv
+      - data/interim/split_normalized/test.csv
+      - data/interim/split_normalized/train.csv
+      - src/featurization.py
     outs:
-    - data/processed/TF_IDF
-    - data/processed/Tokenized
-    - data/processed/Word2Vec
-    - models/vectorizer.pkl
-    - models/word2vec.model
+      - data/processed/TF_IDF
+      - data/processed/Tokenized
+      - data/processed/Word2Vec
+      - models/vectorizer.pkl
+      - models/word2vec.model
+
   train_logistic_tfidf:
     cmd: python src/train/logistic_tfidf.py
     deps:
-    - data/processed/TF_IDF/X_train_tfidf.npz
-    - data/processed/TF_IDF/y_train_category_level_1.npy
-    - data/processed/TF_IDF/y_train_category_level_2.npy
-    - src/train/logistic_tfidf.py
+      - data/processed/TF_IDF/X_train_tfidf.npz
+      - data/processed/TF_IDF/y_train_category_level_1.npy
+      - data/processed/TF_IDF/y_train_category_level_2.npy
+      - src/train/logistic_tfidf.py
     outs:
-    - models/logistic_tfidf_category_level_1.pkl
+      - models/logistic_tfidf_category_level_1.pkl
+      - models/logistic_tfidf_category_level_2.pkl
 
-    - models/logistic_tfidf_category_level_2.pkl
-    
   train_logistic_word2vec:
     cmd: python src/train/logistic_word2vec.py
     deps:
-    - data/processed/Word2Vec/y_train_category_level_1.npy
-    - data/processed/Word2Vec/y_train_category_level_2.npy
-    - data/processed/Word2Vec/X_train_word2vec.npy
-    - src/train/logistic_word2vec.py
+      - data/processed/Word2Vec/X_train_word2vec.npy
+      - data/processed/Word2Vec/y_train_category_level_1.npy
+      - data/processed/Word2Vec/y_train_category_level_2.npy
+      - src/train/logistic_word2vec.py
     outs:
-    - models/logistic_word2vec_category_level_1.pkl
-    - models/logistic_word2vec_category_level_2.pkl
+      - models/logistic_word2vec_category_level_1.pkl
+      - models/logistic_word2vec_category_level_2.pkl
 
   # ============================================================
   # EVALUATION - LOGISTIC REGRESSION + TF-IDF
   # ============================================================
-
   evaluate_logistic_tfidf:
     cmd: python src/evaluation/logistic_tfidf.py
-
     deps:
       - src/evaluation/logistic_tfidf.py
-
       # Test features
       - data/processed/TF_IDF/X_test_tfidf.npz
-
       # Encoded labels and masks
       - data/processed/TF_IDF/y_test_category_level_1.npy
       - data/processed/TF_IDF/y_test_category_level_2.npy
       - data/processed/TF_IDF/test_mask_category_level_1.npy
       - data/processed/TF_IDF/test_mask_category_level_2.npy
-
       # Trained models
       - models/logistic_tfidf_category_level_1.pkl
       - models/logistic_tfidf_category_level_2.pkl
-
       # Label encoders
       - models/label_encoders/category_level_1_encoder.pkl
       - models/label_encoders/category_level_2_encoder.pkl
-
     metrics:
       - reports/logistic_tfidf/metrics.json:
           cache: false
-
     outs:
       - reports/logistic_tfidf/classification_report.json
       - reports/logistic_tfidf/classification_report_category_level_1.txt
@@ -109,38 +107,29 @@ stages:
       - reports/logistic_tfidf/confusion_matrix_category_level_1.csv
       - reports/logistic_tfidf/confusion_matrix_category_level_2.csv
 
-
   # ============================================================
   # EVALUATION - LOGISTIC REGRESSION + WORD2VEC
   # ============================================================
-
   evaluate_logistic_word2vec:
     cmd: python src/evaluation/logistic_word2vec.py
-
     deps:
       - src/evaluation/logistic_word2vec.py
-
       # Test features
       - data/processed/Word2Vec/X_test_word2vec.npy
-
       # Encoded labels and masks
       - data/processed/Word2Vec/y_test_category_level_1.npy
       - data/processed/Word2Vec/y_test_category_level_2.npy
       - data/processed/Word2Vec/test_mask_category_level_1.npy
       - data/processed/Word2Vec/test_mask_category_level_2.npy
-
       # Trained models
       - models/logistic_word2vec_category_level_1.pkl
       - models/logistic_word2vec_category_level_2.pkl
-
       # Label encoders
       - models/label_encoders/category_level_1_encoder.pkl
       - models/label_encoders/category_level_2_encoder.pkl
-
     metrics:
       - reports/logistic_word2vec/metrics.json:
           cache: false
-
     outs:
       - reports/logistic_word2vec/classification_report.json
       - reports/logistic_word2vec/classification_report_category_level_1.txt
