@@ -64,8 +64,7 @@ stages:
       - data/processed/TF_IDF/y_train_category_level_2.npy
       - src/train/logistic_tfidf.py
     outs:
-      - models/logistic_tfidf_category_level_1.pkl
-      - models/logistic_tfidf_category_level_2.pkl
+      - models/logistic_tfidf_multioutput.pkl
 
   train_logistic_word2vec:
     cmd: python src/train/logistic_word2vec.py
@@ -75,12 +74,12 @@ stages:
       - data/processed/Word2Vec/y_train_category_level_2.npy
       - src/train/logistic_word2vec.py
     outs:
-      - models/logistic_word2vec_category_level_1.pkl
-      - models/logistic_word2vec_category_level_2.pkl
+      - models/logistic_word2vec_multioutput.pkl
 
   # ============================================================
   # EVALUATION - LOGISTIC REGRESSION + TF-IDF
   # ============================================================
+
   evaluate_logistic_tfidf:
     cmd: python src/evaluation/logistic_tfidf.py
     deps:
@@ -92,9 +91,8 @@ stages:
       - data/processed/TF_IDF/y_test_category_level_2.npy
       - data/processed/TF_IDF/test_mask_category_level_1.npy
       - data/processed/TF_IDF/test_mask_category_level_2.npy
-      # Trained models
-      - models/logistic_tfidf_category_level_1.pkl
-      - models/logistic_tfidf_category_level_2.pkl
+      # Trained MultiOutput model
+      - models/logistic_tfidf_multioutput.pkl
       # Label encoders
       - models/label_encoders/category_level_1_encoder.pkl
       - models/label_encoders/category_level_2_encoder.pkl
@@ -124,9 +122,8 @@ stages:
       - data/processed/Word2Vec/y_test_category_level_2.npy
       - data/processed/Word2Vec/test_mask_category_level_1.npy
       - data/processed/Word2Vec/test_mask_category_level_2.npy
-      # Trained models
-      - models/logistic_word2vec_category_level_1.pkl
-      - models/logistic_word2vec_category_level_2.pkl
+      # Trained MultiOutput model
+      - models/logistic_word2vec_multioutput.pkl
       # Label encoders
       - models/label_encoders/category_level_1_encoder.pkl
       - models/label_encoders/category_level_2_encoder.pkl
