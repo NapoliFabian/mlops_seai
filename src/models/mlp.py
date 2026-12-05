@@ -4,16 +4,21 @@ import torch.nn as nn
 
 class MultiOutputMLP(nn.Module):
     """
-    Multi-output MLP for hierarchical news classification.
+    Multi-output MLP with independent backbones.
 
-    Shared hidden layers:
-        - Linear
-        - ReLU
-        - Dropout
+    Architecture:
 
-    Classification heads:
-        - category_level_1
-        - category_level_2
+        Input
+          |
+          |----------------------|
+          |                      |
+      Level 1 MLP            Level 2 MLP
+          |                      |
+      Level 1 Head           Level 2 Head
+          |                      |
+      17 classes             109 classes
+
+    No shared parameters between the two tasks.
     """
 
     def __init__(
@@ -25,6 +30,10 @@ class MultiOutputMLP(nn.Module):
         dropout: float = 0.3,
     ):
         super().__init__()
+
+        # ----------------------------------------------------
+        # VALIDATION
+        # ----------------------------------------------------
 
         if input_dim <= 0:
             raise ValueError("input_dim must be positive.")
@@ -40,38 +49,75 @@ class MultiOutputMLP(nn.Module):
 
         self.input_dim = input_dim
 
+        self.hidden_dims = tuple(hidden_dims)
+
         # ----------------------------------------------------
-        # Shared hidden layers
+        # LEVEL 1 BACKBONE
         # ----------------------------------------------------
 
+        self.level1_backbone = self._build_backbone(
+            input_dim=input_dim,
+            hidden_dims=hidden_dims,
+            dropout=dropout,
+        )
+
+        # ----------------------------------------------------
+        # LEVEL 2 BACKBONE
+        # ----------------------------------------------------
+
+        self.level2_backbone = self._build_backbone(
+            input_dim=input_dim,
+            hidden_dims=hidden_dims,
+            dropout=dropout,
+        )
+
+        # ----------------------------------------------------
+        # CLASSIFICATION HEADS
+        # ----------------------------------------------------
+
+        final_dim = hidden_dims[-1]
+
+        self.category_level_1_head = nn.Linear(
+            final_dim,
+            num_classes_level1,
+        )
+
+        self.category_level_2_head = nn.Linear(
+            final_dim,
+            num_classes_level2,
+        )
+
+    # ========================================================
+    # BACKBONE BUILDER
+    # ========================================================
+
+    @staticmethod
+    def _build_backbone(
+        input_dim: int,
+        hidden_dims: tuple,
+        dropout: float,
+    ):
+
         layers = []
+
         previous_dim = input_dim
 
         for hidden_dim in hidden_dims:
 
             layers.extend([
-                nn.Linear(previous_dim, hidden_dim),
+                nn.Linear(
+                    previous_dim,
+                    hidden_dim,
+                ),
+
                 nn.ReLU(),
+
                 nn.Dropout(dropout),
             ])
 
             previous_dim = hidden_dim
 
-        self.shared_layers = nn.Sequential(*layers)
-
-        # ----------------------------------------------------
-        # Classification heads
-        # ----------------------------------------------------
-
-        self.category_level_1_head = nn.Linear(
-            previous_dim,
-            num_classes_level1,
-        )
-
-        self.category_level_2_head = nn.Linear(
-            previous_dim,
-            num_classes_level2,
-        )
+        return nn.Sequential(*layers)
 
     # ========================================================
     # FORWARD
@@ -90,17 +136,30 @@ class MultiOutputMLP(nn.Module):
                 f"received {x.shape[1]}."
             )
 
-        # Convert sparse batches to dense tensors when necessary
+        # Convert sparse tensors to dense when necessary.
         if x.layout != torch.strided:
             x = x.to_dense()
 
         x = x.float()
 
-        # Shared representation
-        features = self.shared_layers(x)
+        # ----------------------------------------------------
+        # INDEPENDENT FEATURE EXTRACTION
+        # ----------------------------------------------------
 
-        # Independent predictions
-        logits_level1 = self.category_level_1_head(features)
-        logits_level2 = self.category_level_2_head(features)
+        features_level1 = self.level1_backbone(x)
+
+        features_level2 = self.level2_backbone(x)
+
+        # ----------------------------------------------------
+        # INDEPENDENT PREDICTIONS
+        # ----------------------------------------------------
+
+        logits_level1 = self.category_level_1_head(
+            features_level1
+        )
+
+        logits_level2 = self.category_level_2_head(
+            features_level2
+        )
 
         return logits_level1, logits_level2
