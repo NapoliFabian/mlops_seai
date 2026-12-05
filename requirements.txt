@@ -5,3 +5,5 @@ gensim
 matplotlib
 mlflow
 dagshub
+transformers
+tqdm

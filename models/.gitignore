@@ -1,5 +1,10 @@
 *.pkl
 *.model
 *.json
+*.pt
 /label_encoders
 /tokenizer
+/mlp_tfidf_multioutput.pt
+/bert_base_multioutput
+/hierarchical_logreg
+/mlp_word2vec_multioutput.pt

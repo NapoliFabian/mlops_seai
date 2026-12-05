@@ -54,9 +54,7 @@ stages:
   featurization:
     cmd: python src/featurization.py --norm-train 
       data/interim/split_normalized/train.csv --norm-test 
-      data/interim/split_normalized/test.csv --raw-train 
-      data/interim/split/train.csv --raw-test data/interim/split/test.csv 
-      --tfidf-dir data/processed/TF_IDF --tokenized-dir data/processed/Tokenized
+      data/interim/split_normalized/test.csv --tfidf-dir data/processed/TF_IDF 
       --word2vec-dir data/processed/Word2Vec --word2vec-model 
       models/word2vec.model --max-features 5000 --word2vec-vector-size 100 
       --word2vec-window 5 --word2vec-min-count 2
@@ -79,19 +77,14 @@ stages:
       size: 23154242
     - path: src/featurization.py
       hash: md5
-      md5: b9b0e9c46cfa3acad4ca53b65253d7cd
-      size: 21739
+      md5: d641b880b20628341688d221d083c06c
+      size: 15563
       isexec: true
     outs:
     - path: data/processed/TF_IDF
       hash: md5
       md5: cff4f60ab96ed9d520ca0f1eeae9f431.dir
       size: 16227805
-      nfiles: 11
-    - path: data/processed/Tokenized
-      hash: md5
-      md5: 5120428e426a120874fe0bd3e1fc363c.dir
-      size: 22555991
       nfiles: 11
     - path: data/processed/Word2Vec
       hash: md5
@@ -103,18 +96,13 @@ stages:
       md5: 872fc688cb4bb3ac71ba9f381eb29c8b.dir
       size: 6191
       nfiles: 4
-    - path: models/tokenizer
-      hash: md5
-      md5: 67bd13c4309b24a63376e271342e99cb.dir
-      size: 395231
-      nfiles: 1
     - path: models/vectorizer.pkl
       hash: md5
-      md5: 86b8029ebaa7921cb2c04bb343e1f39a
+      md5: d87e7f1dd57c69c5f25065bc3fbc2187
       size: 184917
     - path: models/word2vec.model
       hash: md5
-      md5: fc8e13313e1f59e780ff6e38f03e7897
+      md5: 451f36ec72925992423468998edc9c24
       size: 44102491
   train_logistic_tfidf:
     cmd: python src/train/logistic_tfidf.py
@@ -310,3 +298,392 @@ stages:
       hash: md5
       md5: 6f24b11c4435ed87fd05ab6876e29bee
       size: 1001
+  train_mlp_tfidf:
+    cmd: python src/train/mlp.py --tfidf-dir data/processed/TF_IDF 
+      --encoders-dir models/label_encoders --models-dir models --reports-dir 
+      reports/mlp_tfidf --epochs 50 --batch-size 128 --learning-rate 0.001 
+      --weight-decay 0.0001 --hidden-dims 128 64 --dropout 0.3 --val-size 0.10 
+      --seed 42
+    deps:
+    - path: data/processed/TF_IDF/X_train_tfidf.npz
+      hash: md5
+      md5: 7c412b6da5e29890841c770bc471f1bc
+      size: 11225951
+    - path: data/processed/TF_IDF/y_train_category_level_1.npy
+      hash: md5
+      md5: e8ccfaadc43ced63718bde44b2c59701
+      size: 61240
+    - path: data/processed/TF_IDF/y_train_category_level_2.npy
+      hash: md5
+      md5: bebbfafaf5978efe5b6570bfdfcb478a
+      size: 61240
+    - path: models/label_encoders/category_level_1_encoder.pkl
+      hash: md5
+      md5: cf13c1397b8a0fe38c1edc0558455839
+      size: 582
+    - path: models/label_encoders/category_level_2_encoder.pkl
+      hash: md5
+      md5: 760bf6409e1c02bdb9792a3b4fa2647f
+      size: 2193
+    - path: src/models/mlp.py
+      hash: md5
+      md5: b4b463f238b1dc1c91961426169b48d1
+      size: 4476
+    - path: src/train/mlp.py
+      hash: md5
+      md5: 3f904153782f7fcb0422ff6e6a50ace4
+      size: 39055
+    outs:
+    - path: models/mlp_tfidf_independent_multioutput.pt
+      hash: md5
+      md5: fd658702cfb819e1525c899c036e7048
+      size: 5226131
+    - path: reports/mlp_tfidf/training_history.json
+      hash: md5
+      md5: af94aa0d3af86e6ed203801ea732ccaf
+      size: 17317
+    - path: reports/mlp_tfidf/training_history.png
+      hash: md5
+      md5: e75b4de9868a71067a91b472694c25c9
+      size: 283303
+  evaluate_mlp_tfidf:
+    cmd: python src/evaluation/mlp.py
+    deps:
+    - path: data/processed/TF_IDF/X_test_tfidf.npz
+      hash: md5
+      md5: 5bc8b4b3153586df0d46f4cc0c0a9eff
+      size: 4754933
+    - path: data/processed/TF_IDF/test_mask_category_level_1.npy
+      hash: md5
+      md5: 194a2367e5d4a19dff4e03a4ee6f6a39
+      size: 3406
+    - path: data/processed/TF_IDF/test_mask_category_level_2.npy
+      hash: md5
+      md5: 194a2367e5d4a19dff4e03a4ee6f6a39
+      size: 3406
+    - path: data/processed/TF_IDF/y_test_category_level_1.npy
+      hash: md5
+      md5: ad67958693401248e5aec527ecb84269
+      size: 26352
+    - path: data/processed/TF_IDF/y_test_category_level_2.npy
+      hash: md5
+      md5: bdcb3a67ea9d7db1251f7c1fbd81c849
+      size: 26352
+    - path: models/label_encoders/category_level_1_encoder.pkl
+      hash: md5
+      md5: cf13c1397b8a0fe38c1edc0558455839
+      size: 582
+    - path: models/label_encoders/category_level_2_encoder.pkl
+      hash: md5
+      md5: 760bf6409e1c02bdb9792a3b4fa2647f
+      size: 2193
+    - path: models/mlp_tfidf_independent_multioutput.pt
+      hash: md5
+      md5: fd658702cfb819e1525c899c036e7048
+      size: 5226131
+    - path: src/evaluation/mlp.py
+      hash: md5
+      md5: e546271a49117c7af1c1725c7d15c725
+      size: 16482
+    - path: src/models/mlp.py
+      hash: md5
+      md5: b4b463f238b1dc1c91961426169b48d1
+      size: 4476
+    outs:
+    - path: reports/mlp_tfidf/classification_report.json
+      hash: md5
+      md5: 00a9f3ea970288d033e5927bf8d8b8a8
+      size: 25027
+    - path: reports/mlp_tfidf/classification_report_category_level_1.json
+      hash: md5
+      md5: 09cb0230dd0856bb92a8e4f44b2d63f8
+      size: 3335
+    - path: reports/mlp_tfidf/classification_report_category_level_1.txt
+      hash: md5
+      md5: 0bd1ff16e31b968a34fda088d817f9c6
+      size: 1745
+    - path: reports/mlp_tfidf/classification_report_category_level_2.json
+      hash: md5
+      md5: 78175c81f6ce70cf406e839cf46f7ef7
+      size: 18502
+    - path: reports/mlp_tfidf/classification_report_category_level_2.txt
+      hash: md5
+      md5: 1548473b51b0288a3e2347a0c3fa1ddc
+      size: 9494
+    - path: reports/mlp_tfidf/confusion_matrix_category_level_1.csv
+      hash: md5
+      md5: 9b02c7a4e68f01fa3e849af8fe1e8887
+      size: 627
+    - path: reports/mlp_tfidf/confusion_matrix_category_level_1.png
+      hash: md5
+      md5: 25ba74e4ed99efc877db92959c2e02c0
+      size: 376101
+    - path: reports/mlp_tfidf/confusion_matrix_category_level_2.csv
+      hash: md5
+      md5: 1199df6055041cbfb10d5ac7c1acce83
+      size: 23854
+    - path: reports/mlp_tfidf/confusion_matrix_category_level_2.png
+      hash: md5
+      md5: e358ea6e1de5c190550c912b1f968c32
+      size: 6141687
+    - path: reports/mlp_tfidf/metrics.json
+      hash: md5
+      md5: 85e07d5a8cc374a946dae01ce8ea3cb7
+      size: 1023
+  train_bert:
+    cmd: "python src/train/bert.py --train-csv data/interim/split/train.csv --labels-dir
+      data/processed/Labels --encoders-dir models/label_encoders --model-dir models/bert_base_multioutput
+      --reports-dir reports/bert_base/training --model-name google-bert/bert-base-uncased
+      --max-length 512 --epochs 4 --batch-size 32 --grad-accum-steps 2 --tokenization-batch-size
+      128 --learning-rate 0.00002 --weight-decay 0.01 --warmup-ratio 0.1 --dropout
+      0.1 --max-grad-norm 1.0 --train-percentage 100 --val-size 0 --seed 42\n"
+    deps:
+    - path: data/interim/split/train.csv
+      hash: md5
+      md5: 078b170a5bfb502fa2ae2a8072c49507
+      size: 33267403
+    - path: data/processed/Labels/y_train_category_level_1.npy
+      hash: md5
+      md5: e8ccfaadc43ced63718bde44b2c59701
+      size: 61240
+    - path: data/processed/Labels/y_train_category_level_2.npy
+      hash: md5
+      md5: bebbfafaf5978efe5b6570bfdfcb478a
+      size: 61240
+    - path: models/label_encoders/category_level_1_encoder.pkl
+      hash: md5
+      md5: cf13c1397b8a0fe38c1edc0558455839
+      size: 582
+    - path: models/label_encoders/category_level_2_encoder.pkl
+      hash: md5
+      md5: 760bf6409e1c02bdb9792a3b4fa2647f
+      size: 2193
+    - path: src/models/bert.py
+      hash: md5
+      md5: 975ed2056bdb375973c377e49bf21616
+      size: 4745
+    - path: src/train/bert.py
+      hash: md5
+      md5: 45a5e0f739f338474effa06bfd44c77f
+      size: 43366
+    outs:
+    - path: models/bert_base_multioutput
+      hash: md5
+      md5: 621435a7090ebc3cb0fa4d4f4c310d60.dir
+      size: 439059853
+      nfiles: 6
+    - path: reports/bert_base/training
+      hash: md5
+      md5: ce78a395b0997be73781eda260a359a9.dir
+      size: 104489
+      nfiles: 2
+  train_hierarchical_logreg:
+    cmd: python src/train/hierarchical_logreg.py --x-train 
+      data/processed/TF_IDF/X_train_tfidf.npz --labels-dir data/processed/Labels
+      --encoders-dir models/label_encoders --output-dir 
+      models/hierarchical_logreg --C 1.0 --max-iter 2000 --solver lbfgs 
+      --class-weight none --seed 42
+    deps:
+    - path: data/processed/Labels/y_train_category_level_1.npy
+      hash: md5
+      md5: e8ccfaadc43ced63718bde44b2c59701
+      size: 61240
+    - path: data/processed/Labels/y_train_category_level_2.npy
+      hash: md5
+      md5: bebbfafaf5978efe5b6570bfdfcb478a
+      size: 61240
+    - path: data/processed/TF_IDF/X_train_tfidf.npz
+      hash: md5
+      md5: 7c412b6da5e29890841c770bc471f1bc
+      size: 11225951
+    - path: models/label_encoders/category_level_1_encoder.pkl
+      hash: md5
+      md5: cf13c1397b8a0fe38c1edc0558455839
+      size: 582
+    - path: models/label_encoders/category_level_2_encoder.pkl
+      hash: md5
+      md5: 760bf6409e1c02bdb9792a3b4fa2647f
+      size: 2193
+    - path: src/train/hierarchical_logreg.py
+      hash: md5
+      md5: b7626cf0404aa2fc84ff9f7cb056c2a7
+      size: 21056
+    outs:
+    - path: models/hierarchical_logreg
+      hash: md5
+      md5: cabf8df47eb7bc9cba4158bf9fbfff4d.dir
+      size: 2585621
+      nfiles: 20
+  evaluate_hierarchical_logreg:
+    cmd: python src/evaluation/hierarchical_logreg.py --x-test 
+      data/processed/TF_IDF/X_test_tfidf.npz --labels-dir data/processed/Labels 
+      --encoders-dir models/label_encoders --model-dir 
+      models/hierarchical_logreg --reports-dir 
+      reports/hierarchical_logreg/evaluation
+    deps:
+    - path: data/processed/Labels/y_test_category_level_1.npy
+      hash: md5
+      md5: ad67958693401248e5aec527ecb84269
+      size: 26352
+    - path: data/processed/Labels/y_test_category_level_2.npy
+      hash: md5
+      md5: bdcb3a67ea9d7db1251f7c1fbd81c849
+      size: 26352
+    - path: data/processed/TF_IDF/X_test_tfidf.npz
+      hash: md5
+      md5: 5bc8b4b3153586df0d46f4cc0c0a9eff
+      size: 4754933
+    - path: models/hierarchical_logreg
+      hash: md5
+      md5: cabf8df47eb7bc9cba4158bf9fbfff4d.dir
+      size: 2585621
+      nfiles: 20
+    - path: models/label_encoders/category_level_1_encoder.pkl
+      hash: md5
+      md5: cf13c1397b8a0fe38c1edc0558455839
+      size: 582
+    - path: models/label_encoders/category_level_2_encoder.pkl
+      hash: md5
+      md5: 760bf6409e1c02bdb9792a3b4fa2647f
+      size: 2193
+    - path: src/evaluation/hierarchical_logreg.py
+      hash: md5
+      md5: 77e058a60d11547790852652543d9543
+      size: 26693
+    outs:
+    - path: reports/hierarchical_logreg/evaluation
+      hash: md5
+      md5: 8aab582ceb4c6d04fcb7d3838a8229de.dir
+      size: 630573
+      nfiles: 9
+  evaluate_bert:
+    cmd: "python src/evaluation/bert.py --test-csv data/interim/split/test.csv --labels-dir
+      data/processed/Labels --encoders-dir models/label_encoders --model-dir models/bert_base_multioutput
+      --reports-dir reports/bert_base/evaluation --batch-size 8 --tokenization-batch-size
+      64\n"
+    deps:
+    - path: data/interim/split/test.csv
+      hash: md5
+      md5: 03d58b35baa584f092f1cb42e3673076
+      size: 14331320
+    - path: data/processed/Labels/y_test_category_level_1.npy
+      hash: md5
+      md5: ad67958693401248e5aec527ecb84269
+      size: 26352
+    - path: data/processed/Labels/y_test_category_level_2.npy
+      hash: md5
+      md5: bdcb3a67ea9d7db1251f7c1fbd81c849
+      size: 26352
+    - path: models/bert_base_multioutput
+      hash: md5
+      md5: 621435a7090ebc3cb0fa4d4f4c310d60.dir
+      size: 439059853
+      nfiles: 6
+    - path: models/label_encoders/category_level_1_encoder.pkl
+      hash: md5
+      md5: cf13c1397b8a0fe38c1edc0558455839
+      size: 582
+    - path: models/label_encoders/category_level_2_encoder.pkl
+      hash: md5
+      md5: 760bf6409e1c02bdb9792a3b4fa2647f
+      size: 2193
+    - path: src/evaluation/bert.py
+      hash: md5
+      md5: e33bf2d6086eac71f5c39e280b642191
+      size: 31009
+    - path: src/models/bert.py
+      hash: md5
+      md5: 975ed2056bdb375973c377e49bf21616
+      size: 4745
+    outs:
+    - path: reports/bert_base/evaluation
+      hash: md5
+      md5: 12b71eb3c171a40c2e60857478f051ec.dir
+      size: 1329861
+      nfiles: 11
+  train_mlp_word2vec:
+    cmd: "python src/train/mlp_word2vec.py --word2vec-dir data/processed/Word2Vec
+      --labels-dir data/processed/Labels --encoders-dir models/label_encoders --models-dir
+      models --reports-dir reports/mlp_word2vec --epochs 100 --batch-size 128 --learning-rate
+      0.001 --weight-decay 0.0001 --hidden-dims 128 64 --dropout 0.3 --val-size 0.10
+      --seed 42\n"
+    deps:
+    - path: data/processed/Labels/y_train_category_level_1.npy
+      hash: md5
+      md5: e8ccfaadc43ced63718bde44b2c59701
+      size: 61240
+    - path: data/processed/Labels/y_train_category_level_2.npy
+      hash: md5
+      md5: bebbfafaf5978efe5b6570bfdfcb478a
+      size: 61240
+    - path: data/processed/Word2Vec/X_train_word2vec.npy
+      hash: md5
+      md5: e92fd4bba383b771c636e38000ee16d7
+      size: 3055728
+    - path: models/label_encoders
+      hash: md5
+      md5: 872fc688cb4bb3ac71ba9f381eb29c8b.dir
+      size: 6191
+      nfiles: 4
+    - path: src/models/mlp.py
+      hash: md5
+      md5: 3c9d425ba2c1ac09b25f92ae871cbb15
+      size: 2883
+    - path: src/train/mlp_word2vec.py
+      hash: md5
+      md5: 54b55a6a03ac2f7b1fe24bd86e30e78a
+      size: 25245
+    outs:
+    - path: models/mlp_word2vec_multioutput.pt
+      hash: md5
+      md5: 289267086d786b19cf946ea95d917dda
+      size: 121979
+    - path: reports/mlp_word2vec/training_history.json
+      hash: md5
+      md5: 017b285d965e2c8a1ccd76bdaa4a6951
+      size: 19941
+    - path: reports/mlp_word2vec/training_history.png
+      hash: md5
+      md5: cb0f30430427265f64fabc515ea1f78f
+      size: 183347
+  evaluate_mlp_word2vec:
+    cmd: python src/evaluation/mlp_word2vec.py
+    deps:
+    - path: data/processed/Labels/y_test_category_level_1.npy
+      hash: md5
+      md5: ad67958693401248e5aec527ecb84269
+      size: 26352
+    - path: data/processed/Labels/y_test_category_level_2.npy
+      hash: md5
+      md5: bdcb3a67ea9d7db1251f7c1fbd81c849
+      size: 26352
+    - path: data/processed/Word2Vec/X_test_word2vec.npy
+      hash: md5
+      md5: 5d3dd339ca17da5b7747bfe451624be5
+      size: 1311328
+    - path: models/label_encoders/category_level_1_encoder.pkl
+      hash: md5
+      md5: cf13c1397b8a0fe38c1edc0558455839
+      size: 582
+    - path: models/label_encoders/category_level_2_encoder.pkl
+      hash: md5
+      md5: 760bf6409e1c02bdb9792a3b4fa2647f
+      size: 2193
+    - path: models/mlp_word2vec_independent_multioutput.pt
+      hash: md5
+      md5: 56e04835138afaaa0623d09b27ad605a
+      size: 208521
+    - path: src/evaluation/mlp_word2vec.py
+      hash: md5
+      md5: 7359f5822c0b11d8d4514bd214750c8d
+      size: 24044
+    - path: src/models/mlp.py
+      hash: md5
+      md5: b4b463f238b1dc1c91961426169b48d1
+      size: 4476
+    outs:
+    - path: reports/mlp_word2vec/evaluation
+      hash: md5
+      md5: 8aac6a419df4c83327b9001e985486eb.dir
+      size: 1946961
+      nfiles: 12

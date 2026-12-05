@@ -30,10 +30,7 @@ stages:
       python src/featurization.py
       --norm-train data/interim/split_normalized/train.csv
       --norm-test data/interim/split_normalized/test.csv
-      --raw-train data/interim/split/train.csv
-      --raw-test data/interim/split/test.csv
       --tfidf-dir data/processed/TF_IDF
-      --tokenized-dir data/processed/Tokenized
       --word2vec-dir data/processed/Word2Vec
       --word2vec-model models/word2vec.model
       --max-features 5000
@@ -49,12 +46,10 @@ stages:
 
     outs:
       - data/processed/TF_IDF
-      - data/processed/Tokenized
       - data/processed/Word2Vec
       - models/vectorizer.pkl
       - models/word2vec.model
       - models/label_encoders
-      - models/tokenizer
 
   train_logistic_tfidf:
     cmd: python src/train/logistic_tfidf.py
@@ -66,6 +61,30 @@ stages:
     outs:
       - models/logistic_tfidf_multioutput.pkl
 
+  train_hierarchical_logreg:
+    cmd: >-
+      python src/train/hierarchical_logreg.py
+      --x-train data/processed/TF_IDF/X_train_tfidf.npz
+      --labels-dir data/processed/Labels
+      --encoders-dir models/label_encoders
+      --output-dir models/hierarchical_logreg
+      --C 1.0
+      --max-iter 2000
+      --solver lbfgs
+      --class-weight none
+      --seed 42
+
+    deps:
+      - src/train/hierarchical_logreg.py
+      - data/processed/TF_IDF/X_train_tfidf.npz
+      - data/processed/Labels/y_train_category_level_1.npy
+      - data/processed/Labels/y_train_category_level_2.npy
+      - models/label_encoders/category_level_1_encoder.pkl
+      - models/label_encoders/category_level_2_encoder.pkl
+
+    outs:
+      - models/hierarchical_logreg
+    
   train_logistic_word2vec:
     cmd: python src/train/logistic_word2vec.py
     deps:
@@ -76,6 +95,107 @@ stages:
     outs:
       - models/logistic_word2vec_multioutput.pkl
 
+  # ============================================================
+  # TRAINING - MULTI-OUTPUT MLP + TF-IDF
+  # ============================================================
+  train_mlp_tfidf:
+    cmd: >-
+      python src/train/mlp.py
+      --tfidf-dir data/processed/TF_IDF
+      --encoders-dir models/label_encoders
+      --models-dir models
+      --reports-dir reports/mlp_tfidf
+      --epochs 50
+      --batch-size 128
+      --learning-rate 0.001
+      --weight-decay 0.0001
+      --hidden-dims 128 64
+      --dropout 0.3
+      --val-size 0.10
+      --seed 42
+    deps:
+      - src/train/mlp.py
+      - src/models/mlp.py
+      # Training features
+      - data/processed/TF_IDF/X_train_tfidf.npz
+      # Training labels
+      - data/processed/TF_IDF/y_train_category_level_1.npy
+      - data/processed/TF_IDF/y_train_category_level_2.npy
+      # Label encoders
+      - models/label_encoders/category_level_1_encoder.pkl
+      - models/label_encoders/category_level_2_encoder.pkl
+    outs:
+      - models/mlp_tfidf_independent_multioutput.pt
+      - reports/mlp_tfidf/training_history.json
+      - reports/mlp_tfidf/training_history.png
+
+
+  train_bert:
+    cmd: >
+      python src/train/bert.py
+      --train-csv data/interim/split/train.csv
+      --labels-dir data/processed/Labels
+      --encoders-dir models/label_encoders
+      --model-dir models/bert_base_multioutput
+      --reports-dir reports/bert_base/training
+      --model-name google-bert/bert-base-uncased
+      --max-length 512
+      --epochs 4
+      --batch-size 32
+      --grad-accum-steps 2
+      --tokenization-batch-size 128
+      --learning-rate 0.00002
+      --weight-decay 0.01
+      --warmup-ratio 0.1
+      --dropout 0.1
+      --max-grad-norm 1.0
+      --train-percentage 100
+      --val-size 0
+      --seed 42
+
+    deps:
+      - src/train/bert.py
+      - src/models/bert.py
+      - data/interim/split/train.csv
+      - data/processed/Labels/y_train_category_level_1.npy
+      - data/processed/Labels/y_train_category_level_2.npy
+      - models/label_encoders/category_level_1_encoder.pkl
+      - models/label_encoders/category_level_2_encoder.pkl
+
+    outs:
+      - models/bert_base_multioutput
+      - reports/bert_base/training 
+
+
+  train_mlp_word2vec:
+    cmd: >
+      python src/train/mlp_word2vec.py
+      --word2vec-dir data/processed/Word2Vec
+      --labels-dir data/processed/Labels
+      --encoders-dir models/label_encoders
+      --models-dir models
+      --reports-dir reports/mlp_word2vec
+      --epochs 50
+      --batch-size 128
+      --learning-rate 0.001
+      --weight-decay 0.0001
+      --hidden-dims 128 64
+      --dropout 0.3
+      --val-size 0.10
+      --seed 42
+    deps:
+      - src/train/mlp_word2vec.py
+      - src/models/mlp.py
+      - data/processed/Word2Vec/X_train_word2vec.npy
+      - data/processed/Labels/y_train_category_level_1.npy
+      - data/processed/Labels/y_train_category_level_2.npy
+      - models/label_encoders
+    outs:
+      - models/mlp_word2vec_multioutput.pt
+    metrics:
+      - reports/mlp_word2vec/training_history.json
+    plots:
+      - reports/mlp_word2vec/training_history.png
   # ============================================================
   # EVALUATION - LOGISTIC REGRESSION + TF-IDF
   # ============================================================
@@ -138,3 +258,88 @@ stages:
       - reports/logistic_word2vec/confusion_matrix_category_level_2.png
       - reports/logistic_word2vec/confusion_matrix_category_level_1.csv
       - reports/logistic_word2vec/confusion_matrix_category_level_2.csv
+
+  evaluate_mlp_tfidf:
+    cmd: python src/evaluation/mlp.py
+    deps:
+      - src/evaluation/mlp.py
+      - src/models/mlp.py
+      - data/processed/TF_IDF/X_test_tfidf.npz
+      - data/processed/TF_IDF/y_test_category_level_1.npy
+      - data/processed/TF_IDF/y_test_category_level_2.npy
+      - data/processed/TF_IDF/test_mask_category_level_1.npy
+      - data/processed/TF_IDF/test_mask_category_level_2.npy
+      - models/mlp_tfidf_independent_multioutput.pt
+      - models/label_encoders/category_level_1_encoder.pkl
+      - models/label_encoders/category_level_2_encoder.pkl
+    metrics:
+      - reports/mlp_tfidf/metrics.json:
+          cache: false
+    outs:
+      - reports/mlp_tfidf/classification_report.json
+      - reports/mlp_tfidf/classification_report_category_level_1.txt
+      - reports/mlp_tfidf/classification_report_category_level_1.json
+      - reports/mlp_tfidf/classification_report_category_level_2.txt
+      - reports/mlp_tfidf/classification_report_category_level_2.json
+      - reports/mlp_tfidf/confusion_matrix_category_level_1.png
+      - reports/mlp_tfidf/confusion_matrix_category_level_2.png
+      - reports/mlp_tfidf/confusion_matrix_category_level_1.csv
+      - reports/mlp_tfidf/confusion_matrix_category_level_2.csv
+
+  evaluate_hierarchical_logreg:
+    cmd: >-
+      python src/evaluation/hierarchical_logreg.py
+      --x-test data/processed/TF_IDF/X_test_tfidf.npz
+      --labels-dir data/processed/Labels
+      --encoders-dir models/label_encoders
+      --model-dir models/hierarchical_logreg
+      --reports-dir reports/hierarchical_logreg/evaluation
+
+    deps:
+      - src/evaluation/hierarchical_logreg.py
+      - models/hierarchical_logreg
+      - data/processed/TF_IDF/X_test_tfidf.npz
+      - data/processed/Labels/y_test_category_level_1.npy
+      - data/processed/Labels/y_test_category_level_2.npy
+      - models/label_encoders/category_level_1_encoder.pkl
+      - models/label_encoders/category_level_2_encoder.pkl
+
+    outs:
+      - reports/hierarchical_logreg/evaluation
+  evaluate_bert:
+    cmd: >
+      python src/evaluation/bert.py
+      --test-csv data/interim/split/test.csv
+      --labels-dir data/processed/Labels
+      --encoders-dir models/label_encoders
+      --model-dir models/bert_base_multioutput
+      --reports-dir reports/bert_base/evaluation
+      --batch-size 8
+      --tokenization-batch-size 64
+
+    deps:
+      - src/evaluation/bert.py
+      - src/models/bert.py
+      - data/interim/split/test.csv
+      - data/processed/Labels/y_test_category_level_1.npy
+      - data/processed/Labels/y_test_category_level_2.npy
+      - models/label_encoders/category_level_1_encoder.pkl
+      - models/label_encoders/category_level_2_encoder.pkl
+      - models/bert_base_multioutput
+
+    outs:
+      - reports/bert_base/evaluation
+
+  evaluate_mlp_word2vec:
+    cmd: python src/evaluation/mlp_word2vec.py
+    deps:
+      - src/evaluation/mlp_word2vec.py
+      - src/models/mlp.py
+      - models/mlp_word2vec_independent_multioutput.pt
+      - models/label_encoders/category_level_1_encoder.pkl
+      - models/label_encoders/category_level_2_encoder.pkl
+      - data/processed/Word2Vec/X_test_word2vec.npy
+      - data/processed/Labels/y_test_category_level_1.npy
+      - data/processed/Labels/y_test_category_level_2.npy
+    outs:
+      - reports/mlp_word2vec/evaluation

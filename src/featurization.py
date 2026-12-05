@@ -3,10 +3,10 @@ import json
 import os
 import pickle
 from typing import Any
-from gensim.models import Word2Vec
 
 import numpy as np
 import pandas as pd
+from gensim.models import Word2Vec
 from scipy import sparse
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import LabelEncoder
@@ -24,14 +24,13 @@ def build_label_encoders(
     test_df: pd.DataFrame,
     label_columns: list[str] = LABEL_COLUMNS,
 ) -> dict[str, dict[str, Any]]:
-    """
-    Fit one LabelEncoder per target using only the training labels.
+    """Fit one LabelEncoder per target using training labels only.
 
     Missing labels are encoded as -1. A class present in test but absent
-    from train raises an error because the encoder cannot map an unseen
-    class without introducing test information into training.
+    from train raises an error because the encoder must not learn classes
+    from the test set.
     """
-    encoded = {}
+    encoded: dict[str, dict[str, Any]] = {}
 
     for col in label_columns:
         for split_name, df in (("train", train_df), ("test", test_df)):
@@ -48,7 +47,9 @@ def build_label_encoders(
         test_mask = test_series.notna().to_numpy()
 
         if not train_mask.any():
-            raise ValueError(f"No non-missing training labels found for '{col}'.")
+            raise ValueError(
+                f"No non-missing training labels found for '{col}'."
+            )
 
         train_values = train_series.loc[train_mask].astype(str)
         test_values = test_series.loc[test_mask].astype(str)
@@ -56,7 +57,9 @@ def build_label_encoders(
         encoder = LabelEncoder()
         encoder.fit(train_values)
 
-        unseen_classes = sorted(set(test_values.unique()) - set(encoder.classes_))
+        unseen_classes = sorted(
+            set(test_values.unique()) - set(encoder.classes_)
+        )
         if unseen_classes:
             raise ValueError(
                 f"Target '{col}' contains classes in the test set that do not "
@@ -113,8 +116,7 @@ def save_encoded_labels(
     encoded_labels: dict[str, dict[str, Any]],
     output_dir: str,
 ) -> None:
-    """
-    Save both encoded targets and validity masks alongside a feature set.
+    """Save encoded targets and validity masks.
 
     Encoded value -1 means that the original target was missing.
     """
@@ -124,9 +126,14 @@ def save_encoded_labels(
         y_train = data["y_train"]
         y_test = data["y_test"]
 
-        np.save(os.path.join(output_dir, f"y_train_{col}.npy"), y_train)
-        np.save(os.path.join(output_dir, f"y_test_{col}.npy"), y_test)
-
+        np.save(
+            os.path.join(output_dir, f"y_train_{col}.npy"),
+            y_train,
+        )
+        np.save(
+            os.path.join(output_dir, f"y_test_{col}.npy"),
+            y_test,
+        )
         np.save(
             os.path.join(output_dir, f"train_mask_{col}.npy"),
             y_train != -1,
@@ -135,6 +142,8 @@ def save_encoded_labels(
             os.path.join(output_dir, f"test_mask_{col}.npy"),
             y_test != -1,
         )
+
+    print(f"[LABELS] Encoded labels and masks saved in {output_dir}")
 
 
 # ============================================================
@@ -146,10 +155,12 @@ def build_tfidf_features(
     norm_test_df: pd.DataFrame,
     text_col: str = "content",
     max_features: int = 5000,
-) -> dict:
+) -> dict[str, Any]:
     """Fit TF-IDF on normalized training text and transform train/test text."""
-    for name, df in (("normalized train", norm_train_df),
-                     ("normalized test", norm_test_df)):
+    for name, df in (
+        ("normalized train", norm_train_df),
+        ("normalized test", norm_test_df),
+    ):
         if text_col not in df.columns:
             raise ValueError(
                 f"Text column '{text_col}' not found in {name}. "
@@ -172,7 +183,7 @@ def build_tfidf_features(
 
 
 def save_tfidf_outputs(
-    tfidf_data: dict,
+    tfidf_data: dict[str, Any],
     output_dir: str,
     vectorizer_path: str,
 ) -> None:
@@ -203,172 +214,7 @@ def save_tfidf_outputs(
 
 
 # ============================================================
-# 3. TOKENIZATION (HUGGING FACE / WORD-INDEX FALLBACK)
-# ============================================================
-
-def tokenize_for_deep_models(
-    raw_train_df: pd.DataFrame,
-    raw_test_df: pd.DataFrame,
-    text_col: str = "content",
-    model_name: str = "bert-base-uncased",
-    max_length: int = 256,
-    vocab_size: int = 20000,
-) -> dict:
-    """Tokenize raw train/test text and retain the tokenizer artifact."""
-    for name, df in (("raw train", raw_train_df), ("raw test", raw_test_df)):
-        if text_col not in df.columns:
-            raise ValueError(
-                f"Text column '{text_col}' not found in {name}. "
-                f"Available: {list(df.columns)}"
-            )
-
-    train_texts = raw_train_df[text_col].fillna("").astype(str).tolist()
-    test_texts = raw_test_df[text_col].fillna("").astype(str).tolist()
-
-    output = {
-        "tokenizer_backend": "transformers",
-        "model_name": model_name,
-        "max_length": max_length,
-    }
-
-    try:
-        from transformers import AutoTokenizer
-
-        tokenizer = AutoTokenizer.from_pretrained(model_name)
-
-        train_enc = tokenizer(
-            train_texts,
-            padding="max_length",
-            truncation=True,
-            max_length=max_length,
-            return_tensors="np",
-        )
-        test_enc = tokenizer(
-            test_texts,
-            padding="max_length",
-            truncation=True,
-            max_length=max_length,
-            return_tensors="np",
-        )
-
-        output["train_input_ids"] = train_enc["input_ids"]
-        output["test_input_ids"] = test_enc["input_ids"]
-
-        if "attention_mask" in train_enc and "attention_mask" in test_enc:
-            output["train_attention_mask"] = train_enc["attention_mask"]
-            output["test_attention_mask"] = test_enc["attention_mask"]
-
-        output["tokenizer"] = tokenizer
-
-    except Exception as exc:
-        # Fallback vocabulary is fitted only on training text.
-        print(
-            f"[TOKENIZED] AutoTokenizer '{model_name}' unavailable ({exc}). "
-            f"Using word-index fallback (vocab_size={vocab_size})."
-        )
-        output["tokenizer_backend"] = "word_index_fallback"
-
-        token_counts: dict[str, int] = {}
-        for text in train_texts:
-            for token in text.lower().split():
-                token_counts[token] = token_counts.get(token, 0) + 1
-
-        # 0 = PAD, 1 = UNK
-        sorted_tokens = sorted(
-            token_counts.items(),
-            key=lambda item: (-item[1], item[0]),
-        )[:max(0, vocab_size - 2)]
-
-        word_to_id = {
-            token: index + 2
-            for index, (token, _) in enumerate(sorted_tokens)
-        }
-
-        def encode_sequences(texts: list[str]) -> np.ndarray:
-            result = np.zeros((len(texts), max_length), dtype=np.int64)
-            for row, text in enumerate(texts):
-                ids = [
-                    word_to_id.get(token, 1)
-                    for token in text.lower().split()[:max_length]
-                ]
-                result[row, :len(ids)] = ids
-            return result
-
-        output["train_input_ids"] = encode_sequences(train_texts)
-        output["test_input_ids"] = encode_sequences(test_texts)
-        output["word_to_id"] = word_to_id
-
-    return output
-
-
-def save_tokenized_outputs(
-    tokenized_data: dict,
-    output_dir: str,
-    tokenizer_dir: str,
-) -> None:
-    """Save token ID arrays, masks, metadata and tokenizer files."""
-    os.makedirs(output_dir, exist_ok=True)
-    os.makedirs(tokenizer_dir, exist_ok=True)
-
-    np.save(
-        os.path.join(output_dir, "train_input_ids.npy"),
-        tokenized_data["train_input_ids"],
-    )
-    np.save(
-        os.path.join(output_dir, "test_input_ids.npy"),
-        tokenized_data["test_input_ids"],
-    )
-
-    if "train_attention_mask" in tokenized_data:
-        np.save(
-            os.path.join(output_dir, "train_attention_mask.npy"),
-            tokenized_data["train_attention_mask"],
-        )
-        np.save(
-            os.path.join(output_dir, "test_attention_mask.npy"),
-            tokenized_data["test_attention_mask"],
-        )
-
-    if "tokenizer" in tokenized_data:
-        tokenized_data["tokenizer"].save_pretrained(tokenizer_dir)
-
-    if "word_to_id" in tokenized_data:
-        with open(
-            os.path.join(tokenizer_dir, "vocab.json"),
-            "w",
-            encoding="utf-8",
-        ) as f:
-            json.dump(
-                tokenized_data["word_to_id"],
-                f,
-                ensure_ascii=False,
-                indent=2,
-            )
-
-    metadata = {
-        "tokenizer_backend": tokenized_data["tokenizer_backend"],
-        "model_name": tokenized_data["model_name"],
-        "max_length": tokenized_data["max_length"],
-        "train_shape": list(tokenized_data["train_input_ids"].shape),
-        "test_shape": list(tokenized_data["test_input_ids"].shape),
-    }
-    with open(
-        os.path.join(output_dir, "tokenizer_meta.json"),
-        "w",
-        encoding="utf-8",
-    ) as f:
-        json.dump(metadata, f, indent=2)
-
-    print(
-        f"[TOKENIZED] train={tokenized_data['train_input_ids'].shape}, "
-        f"test={tokenized_data['test_input_ids'].shape}, "
-        f"backend={tokenized_data['tokenizer_backend']}; "
-        f"tokenizer={tokenizer_dir}"
-    )
-
-
-# ============================================================
-# 4. WORD2VEC FEATURE EXTRACTION
+# 3. WORD2VEC FEATURE EXTRACTION
 # ============================================================
 
 def build_word2vec_features(
@@ -382,18 +228,20 @@ def build_word2vec_features(
     workers: int = 1,
     seed: int = 42,
     sg: int = 1,
-) -> dict:
-    """
-    Train Word2Vec on normalized training text only.
+) -> dict[str, Any]:
+    """Train Word2Vec on normalized training text only.
 
-    Each document is represented by the mean of its in-vocabulary
-    word embeddings. Documents with no known tokens receive a zero vector.
+    Each document is represented by the mean of its in-vocabulary word
+    embeddings. Documents with no known tokens receive a zero vector.
     """
-    for name, df in (("normalized train", norm_train_df),
-                     ("normalized test", norm_test_df)):
+    for name, df in (
+        ("normalized train", norm_train_df),
+        ("normalized test", norm_test_df),
+    ):
         if text_col not in df.columns:
             raise ValueError(
-                f"Text column '{text_col}' not found in {name}."
+                f"Text column '{text_col}' not found in {name}. "
+                f"Available: {list(df.columns)}"
             )
 
     train_texts = norm_train_df[text_col].fillna("").astype(str).tolist()
@@ -439,7 +287,7 @@ def build_word2vec_features(
 
 
 def save_word2vec_outputs(
-    word2vec_data: dict,
+    word2vec_data: dict[str, Any],
     output_dir: str,
     model_path: str,
 ) -> None:
@@ -464,11 +312,8 @@ def save_word2vec_outputs(
         "test_shape": list(word2vec_data["X_test"].shape),
         "pooling": "mean",
     }
-    with open(
-        os.path.join(output_dir, "word2vec_meta.json"),
-        "w",
-        encoding="utf-8",
-    ) as f:
+    metadata_path = os.path.join(output_dir, "word2vec_meta.json")
+    with open(metadata_path, "w", encoding="utf-8") as f:
         json.dump(metadata, f, indent=2)
 
     print(
@@ -478,14 +323,16 @@ def save_word2vec_outputs(
 
 
 # ============================================================
-# 5. ARGUMENT PARSER
+# 4. ARGUMENT PARSER
 # ============================================================
 
-def parse_args():
+def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Extract TF-IDF, Transformer tokenization and Word2Vec features, "
-            "and encode category_level_1/category_level_2 labels."
+            "Extract TF-IDF and Word2Vec features and encode "
+            "category_level_1/category_level_2 labels. "
+            "BERT tokenization is performed separately during training "
+            "and evaluation."
         )
     )
 
@@ -498,24 +345,30 @@ def parse_args():
         "--norm-test",
         default="data/interim/split_normalized/test.csv",
     )
-    parser.add_argument(
-        "--raw-train",
-        default="data/interim/split/train.csv",
-    )
-    parser.add_argument(
-        "--raw-test",
-        default="data/interim/split/test.csv",
-    )
 
     # Feature output directories
-    parser.add_argument("--tfidf-dir", default="data/processed/TF_IDF")
-    parser.add_argument("--tokenized-dir", default="data/processed/Tokenized")
-    parser.add_argument("--word2vec-dir", default="data/processed/Word2Vec")
+    parser.add_argument(
+        "--tfidf-dir",
+        default="data/processed/TF_IDF",
+    )
+    parser.add_argument(
+        "--word2vec-dir",
+        default="data/processed/Word2Vec",
+    )
+    parser.add_argument(
+        "--labels-dir",
+        default="data/processed/Labels",
+    )
 
     # Model artifacts
-    parser.add_argument("--vectorizer-path", default="models/vectorizer.pkl")
-    parser.add_argument("--tokenizer-dir", default="models/tokenizer")
-    parser.add_argument("--word2vec-model", default="models/word2vec.model")
+    parser.add_argument(
+        "--vectorizer-path",
+        default="models/vectorizer.pkl",
+    )
+    parser.add_argument(
+        "--word2vec-model",
+        default="models/word2vec.model",
+    )
     parser.add_argument(
         "--label-encoders-dir",
         default="models/label_encoders",
@@ -526,11 +379,6 @@ def parse_args():
 
     # TF-IDF
     parser.add_argument("--max-features", type=int, default=5000)
-
-    # Transformer tokenizer / fallback
-    parser.add_argument("--model-name", default="bert-base-uncased")
-    parser.add_argument("--max-length", type=int, default=256)
-    parser.add_argument("--vocab-size", type=int, default=20000)
 
     # Word2Vec
     parser.add_argument("--word2vec-vector-size", type=int, default=100)
@@ -551,44 +399,30 @@ def parse_args():
 
 
 # ============================================================
-# 6. MAIN
+# 5. MAIN
 # ============================================================
 
-def main():
+def main() -> None:
     args = parse_args()
 
-    input_paths = [
-        args.norm_train,
-        args.norm_test,
-        args.raw_train,
-        args.raw_test,
-    ]
+    input_paths = [args.norm_train, args.norm_test]
     for path in input_paths:
         if not os.path.isfile(path):
             raise FileNotFoundError(f"Required input file not found: {path}")
 
-    print("\nLoading datasets...")
+    print("\nLoading normalized datasets...")
     norm_train_df = pd.read_csv(args.norm_train)
     norm_test_df = pd.read_csv(args.norm_test)
-    raw_train_df = pd.read_csv(args.raw_train)
-    raw_test_df = pd.read_csv(args.raw_test)
 
-    # Ensure raw and normalized splits preserve exactly the same row order.
-    if len(norm_train_df) != len(raw_train_df):
-        raise ValueError(
-            "Normalized and raw training splits have different row counts: "
-            f"{len(norm_train_df)} vs {len(raw_train_df)}."
-        )
-    if len(norm_test_df) != len(raw_test_df):
-        raise ValueError(
-            "Normalized and raw test splits have different row counts: "
-            f"{len(norm_test_df)} vs {len(raw_test_df)}."
-        )
-
-    if args.text_col not in norm_train_df.columns:
-        raise ValueError(f"'{args.text_col}' missing from normalized training data.")
-    if args.text_col not in raw_train_df.columns:
-        raise ValueError(f"'{args.text_col}' missing from raw training data.")
+    for split_name, df in (
+        ("normalized train", norm_train_df),
+        ("normalized test", norm_test_df),
+    ):
+        if args.text_col not in df.columns:
+            raise ValueError(
+                f"'{args.text_col}' missing from {split_name}. "
+                f"Available columns: {list(df.columns)}"
+            )
 
     print(
         f"Train samples: {len(norm_train_df)}\n"
@@ -604,9 +438,16 @@ def main():
         train_df=norm_train_df,
         test_df=norm_test_df,
     )
+
     save_label_encoders(
         encoded_labels=encoded_labels,
         output_dir=args.label_encoders_dir,
+    )
+
+    # Central location used by BERT training/evaluation as well.
+    save_encoded_labels(
+        encoded_labels=encoded_labels,
+        output_dir=args.labels_dir,
     )
 
     # --------------------------------------------------------
@@ -625,27 +466,10 @@ def main():
         output_dir=args.tfidf_dir,
         vectorizer_path=args.vectorizer_path,
     )
+
+    # Keep labels in the TF-IDF directory for compatibility with existing
+    # training/evaluation scripts that expect them beside the feature files.
     save_encoded_labels(encoded_labels, args.tfidf_dir)
-
-    # --------------------------------------------------------
-    # TOKENIZATION
-    # --------------------------------------------------------
-    print("\n========== TOKENIZATION ==========")
-
-    tokenized_data = tokenize_for_deep_models(
-        raw_train_df=raw_train_df,
-        raw_test_df=raw_test_df,
-        text_col=args.text_col,
-        model_name=args.model_name,
-        max_length=args.max_length,
-        vocab_size=args.vocab_size,
-    )
-    save_tokenized_outputs(
-        tokenized_data=tokenized_data,
-        output_dir=args.tokenized_dir,
-        tokenizer_dir=args.tokenizer_dir,
-    )
-    save_encoded_labels(encoded_labels, args.tokenized_dir)
 
     # --------------------------------------------------------
     # WORD2VEC
@@ -669,9 +493,13 @@ def main():
         output_dir=args.word2vec_dir,
         model_path=args.word2vec_model,
     )
+
+    # Keep labels in the Word2Vec directory for compatibility with existing
+    # training/evaluation scripts that expect them beside the feature files.
     save_encoded_labels(encoded_labels, args.word2vec_dir)
 
-    print("\nAll feature extraction steps completed successfully.")
+    print("\nFeature extraction completed successfully.")
+    print("BERT tokenization is intentionally handled in its own pipeline.")
 
 
 if __name__ == "__main__":
